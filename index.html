@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Diário de Viagens</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+  <script src=="https://cdn.jsdelivr.net/npm/exifr/dist/lite.umd.js"></script>
+  <style>
+    /* ===== RESET & VARIABLES ===== */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --ink: #1a1208;
+      --sand: #f5efe6;
+      --warm: #e8dcc8;
+      --terra: #c4703a;
+      --terra-dark: #9e5228;
+      --terra-light: #e8906a;
+      --muted: #8a7565;
+      --card-bg: #fffdf9;
+      --shadow: 0 4px 24px rgba(26,18,8,0.10);
+      --radius: 16px;
+      --font-display: 'Playfair Display', Georgia, serif;
+      --font-body: 'DM Sans', sans-serif;
+    }
+
+    body {
+      font-family: var(--font-body);
+      background: var(--sand);
+      color: var(--ink);
+      min-height: 100vh;
+      max-width: 430px;
+      margin: 0 auto;
+      position: relative;
+    }
+
+    /* ===== APP SHELL ===== */
+    #app { display: flex; flex-direction: column; min-height: 100vh; }
+
+    /* ===== SCREENS ===== */
+    .screen { display: none; flex-direction: column; min-height: 100vh; animation: fadeIn .3s ease; }
+    .screen.active { display: flex; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* ===== TOP BAR ===== */
+    .topbar {
+      background: var(--card-bg);
+      padding: 16px 20px 12px;
+      display: flex; align-items: center; justify-content: space-between;
+      border-bottom: 1px solid var(--warm);
+      position: sticky; top: 0; z-index: 10;
+    }
+    .topbar h1 { font-family: var(--font-display); font-size: 1.4rem; font-weight: 700; letter-spacing: -0.02em; }
+    .topbar h1 span { color: var(--terra); font-style: italic; }
+    .topbar-back { background: none; border: none; cursor: pointer; font-size: 1.3rem; color: var(--ink); padding: 4px 8px; }
+    .topbar-title { font-family: var(--font-display); font-size: 1.1rem; font-weight: 700; flex: 1; text-align: center; }
+
+    /* ===== HOME ===== */
+    .hero {
+      background: linear-gradient(145deg, var(--terra) 0%, var(--terra-dark) 100%);
+      color: white;
+      padding: 28px 20px 32px;
+      position: relative; overflow: hidden;
+    }
+    .hero::before {
+      content: '✈'; position: absolute; right: -10px; top: -10px;
+      font-size: 120px; opacity: 0.08; transform: rotate(20deg);
+    }
+    .hero-label { font-size: 0.7rem; letter-spacing: 0.15em; text-transform: uppercase; opacity: 0.75; margin-bottom: 6px; }
+    .hero-count { font-family: var(--font-display); font-size: 3.5rem; font-weight: 700; line-height: 1; }
+    .hero-sub { font-size: 0.95rem; opacity: 0.85; margin-top: 4px; }
+
+    .content { flex: 1; padding: 20px; }
+
+    .section-title {
+      font-family: var(--font-display); font-size: 1rem; font-weight: 700;
+      color: var(--muted); letter-spacing: 0.04em; text-transform: uppercase;
+      margin-bottom: 14px; display: flex; align-items: center; gap: 8px;
+    }
+    .section-title::after { content: ''; flex: 1; height: 1px; background: var(--warm); }
+
+    /* ===== MEMORY CARD ===== */
+    .memory-card {
+      background: var(--card-bg);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      margin-bottom: 16px;
+      overflow: hidden;
+      cursor: pointer;
+      transition: transform .2s, box-shadow .2s;
+    }
+    .memory-card:active { transform: scale(0.98); box-shadow: 0 2px 10px rgba(26,18,8,0.08); }
+    .memory-card-img {
+      width: 100%; height: 200px; object-fit: cover;
+      display: block; background: var(--warm);
+    }
+    .memory-card-img-placeholder {
+      width: 100%; height: 200px;
+      background: linear-gradient(135deg, var(--warm) 0%, #d4c4a8 100%);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 3rem;
+    }
+    .memory-card-body { padding: 14px 16px; }
+    .memory-card-location {
+      font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase;
+      color: var(--terra); font-weight: 500; margin-bottom: 4px;
+      display: flex; align-items: center; gap: 4px;
+    }
+    .memory-card-comment { font-size: 0.92rem; color: var(--ink); line-height: 1.5; margin-bottom: 8px; }
+    .memory-card-date { font-size: 0.75rem; color: var(--muted); }
+
+    .empty-state {
+      text-align: center; padding: 48px 20px;
+      color: var(--muted);
+    }
+    .empty-state .emoji { font-size: 3rem; margin-bottom: 12px; display: block; }
+    .empty-state p { font-size: 0.95rem; }
+
+    /* ===== FAB ===== */
+    .fab {
+      position: fixed; bottom: 28px; right: 20px;
+      width: 58px; height: 58px;
+      background: var(--terra);
+      color: white; border: none; border-radius: 50%;
+      font-size: 1.6rem; cursor: pointer;
+      box-shadow: 0 6px 20px rgba(196,112,58,0.45);
+      display: flex; align-items: center; justify-content: center;
+      transition: transform .2s, background .2s;
+      z-index: 20;
+    }
+    .fab:active { transform: scale(0.92); background: var(--terra-dark); }
+
+    /* ===== ADD FORM ===== */
+    .form-scroll { flex: 1; overflow-y: auto; padding: 20px; }
+
+    .image-picker {
+      width: 100%; height: 220px;
+      border: 2px dashed var(--terra-light);
+      border-radius: var(--radius);
+      background: var(--card-bg);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      cursor: pointer; margin-bottom: 20px; position: relative; overflow: hidden;
+      transition: border-color .2s, background .2s;
+    }
+    .image-picker:active { background: var(--warm); }
+    .image-picker img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .image-picker-overlay {
+      position: absolute; inset: 0;
+      background: rgba(0,0,0,0.35);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      color: white;
+    }
+    .image-picker-icon { font-size: 2.2rem; margin-bottom: 6px; }
+    .image-picker-text { font-size: 0.85rem; font-weight: 500; }
+    #imageInput { display: none; }
+
+    .form-group { margin-bottom: 18px; }
+    .form-label {
+      display: block; font-size: 0.75rem; font-weight: 500;
+      letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted);
+      margin-bottom: 7px;
+    }
+    .form-control {
+      width: 100%; background: var(--card-bg);
+      border: 1.5px solid var(--warm); border-radius: 10px;
+      padding: 12px 14px; font-family: var(--font-body); font-size: 0.95rem;
+      color: var(--ink); outline: none; transition: border-color .2s;
+      resize: none;
+    }
+    .form-control:focus { border-color: var(--terra); }
+    textarea.form-control { min-height: 90px; }
+
+    .map-preview {
+      width: 100%; height: 160px;
+      border-radius: 10px; overflow: hidden;
+      border: 1.5px solid var(--warm);
+      margin-top: 8px;
+    }
+    .map-preview iframe { width: 100%; height: 100%; border: none; }
+    .map-preview-placeholder {
+      width: 100%; height: 160px;
+      background: linear-gradient(135deg, #d4e8d4 0%, #b8d4c8 100%);
+      border-radius: 10px; border: 1.5px dashed #8aad8a;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      color: #4a7a5a; gap: 6px; cursor: pointer;
+    }
+    .map-preview-placeholder span { font-size: 2rem; }
+    .map-preview-placeholder p { font-size: 0.8rem; font-weight: 500; }
+
+    .locate-btn {
+      width: 100%; margin-top: 8px;
+      background: #4a7a5a; color: white; border: none;
+      border-radius: 10px; padding: 10px; font-family: var(--font-body);
+      font-size: 0.85rem; cursor: pointer; display: flex; align-items: center;
+      justify-content: center; gap: 6px; transition: background .2s;
+    }
+    .locate-btn:active { background: #3a6a4a; }
+
+    .save-btn {
+      width: 100%; margin-top: 8px;
+      background: var(--terra); color: white; border: none;
+      border-radius: 12px; padding: 15px; font-family: var(--font-body);
+      font-size: 1rem; font-weight: 500; cursor: pointer;
+      transition: background .2s; letter-spacing: 0.02em;
+    }
+    .save-btn:active { background: var(--terra-dark); }
+    .save-btn:disabled { background: var(--muted); cursor: not-allowed; }
+
+    /* ===== VIEW SCREEN ===== */
+    .view-img { width: 100%; max-height: 320px; object-fit: cover; display: block; }
+    .view-content { padding: 20px; flex: 1; }
+    .view-location {
+      font-size: 0.75rem; letter-spacing: 0.1em; text-transform: uppercase;
+      color: var(--terra); font-weight: 500; margin-bottom: 10px;
+      display: flex; align-items: center; gap: 5px;
+    }
+    .view-comment {
+      font-family: var(--font-display); font-size: 1.1rem; font-style: italic;
+      line-height: 1.6; color: var(--ink); margin-bottom: 16px;
+    }
+    .view-date { font-size: 0.8rem; color: var(--muted); margin-bottom: 20px; }
+    .view-map { width: 100%; height: 200px; border-radius: var(--radius); overflow: hidden; border: 1.5px solid var(--warm); }
+    .view-map iframe { width: 100%; height: 100%; border: none; }
+    .delete-btn {
+      margin: 20px; margin-top: 12px;
+      width: calc(100% - 40px);
+      background: none; color: #c0392b; border: 1.5px solid #c0392b;
+      border-radius: 12px; padding: 12px; font-family: var(--font-body);
+      font-size: 0.9rem; cursor: pointer; transition: all .2s;
+    }
+    .delete-btn:active { background: #c0392b; color: white; }
+
+    /* ===== TOAST ===== */
+    .toast {
+      position: fixed; bottom: 100px; left: 50%; transform: translateX(-50%) translateY(20px);
+      background: var(--ink); color: white; border-radius: 100px;
+      padding: 10px 20px; font-size: 0.85rem; white-space: nowrap;
+      opacity: 0; transition: all .3s; z-index: 999; pointer-events: none;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ===== HOME SCREEN ===== -->
+  <div class="screen active" id="screen-home">
+    <div class="topbar">
+      <h1>Diário de <span>Viagens</span></h1>
+      <span style="font-size:1.3rem">🌍</span>
+    </div>
+    <div class="hero">
+      <div class="hero-label">Memórias registradas</div>
+      <div class="hero-count" id="count">0</div>
+      <div class="hero-sub">lugares visitados</div>
+    </div>
+    <div class="content">
+      <div class="section-title">Minhas memórias</div>
+      <div id="memories-list">
+        <div class="empty-state">
+          <span class="emoji">📷</span>
+          <p>Nenhuma memória ainda.<br>Toque no <strong>+</strong> para adicionar!</p>
+        </div>
+      </div>
+    </div>
+    <button class="fab" onclick="goTo('screen-add')" title="Adicionar memória">＋</button>
+  </div>
+
+  <!-- ===== ADD SCREEN ===== -->
+  <div class="screen" id="screen-add">
+    <div class="topbar">
+      <button class="topbar-back" onclick="goTo('screen-home')">←</button>
+      <span class="topbar-title">Nova Memória</span>
+      <span style="width:40px"></span>
+    </div>
+    <div class="form-scroll">
+      <!-- Image Picker -->
+      <div class="image-picker" id="imagePicker" onclick="document.getElementById('imageInput').click()">
+        <div class="image-picker-icon">📸</div>
+        <div class="image-picker-text">Toque para anexar uma foto</div>
+      </div>
+      <input type="file" id="imageInput" accept="image/*" onchange="handleImage(event)">
+
+      <!-- Comment -->
+      <div class="form-group">
+        <label class="form-label">✏️ Comentário</label>
+        <textarea class="form-control" id="commentInput" placeholder="Conte como foi esse lugar..."></textarea>
+      </div>
+
+      <!-- Location -->
+      <div class="form-group">
+        <label class="form-label">📍 Local</label>
+        <input class="form-control" id="locationInput" type="text" placeholder="Ex: Paris, França" oninput="updateMap()">
+        <button class="locate-btn" onclick="getCurrentLocation()">
+          🎯 Usar minha localização atual
+        </button>
+        <div id="mapContainer" class="map-preview-placeholder" style="margin-top:10px">
+          <span>🗺️</span>
+          <p>O mapa aparecerá aqui</p>
+        </div>
+      </div>
+
+      <button class="save-btn" onclick="saveMemory()">💾 Salvar Memória</button>
+      <div style="height:20px"></div>
+    </div>
+  </div>
+
+  <!-- ===== VIEW SCREEN ===== -->
+  <div class="screen" id="screen-view">
+    <div class="topbar">
+      <button class="topbar-back" onclick="goTo('screen-home')">←</button>
+      <span class="topbar-title">Memória</span>
+      <span style="width:40px"></span>
+    </div>
+    <div id="view-content" style="flex:1;overflow-y:auto;display:flex;flex-direction:column"></div>
+  </div>
+
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ===== STATE =====
+let memories = JSON.parse(localStorage.getItem('travel_memories') || '[]');
+let currentImageData = null;
+let currentCoords = null;
+let mapDebounce = null;
+let viewingId = null;
+
+// ===== NAVIGATION =====
+function goTo(screenId) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(screenId).classList.add('active');
+  if (screenId === 'screen-home') renderList();
+  if (screenId === 'screen-add') resetForm();
+}
+
+// ===== TOAST =====
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+// ===== IMAGE =====
+async function handleImage(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+
+  //Mostra a imagem na tela
+  const reader = new FileReader();
+  reader.onload = e => {
+    currentImageData = e.target.result;
+    const picker = document.getElementById('imagePicker');
+    picker.innerHTML = `
+      <img src="${currentImageData}" alt="foto">
+      <div class="image-picker-overlay">
+        <div class="image-picker-icon">🔄</div>
+        <div class="image-picker-text">Trocar foto</div>
+      </div>`;
+  };
+  reader.readAsDataURL(file);
+
+  // Tenta ler GPS do EXIF
+  showToast('🔍 Lendo localização da foto...');
+  try {
+    const gps = await exifr.gps(file);
+    if (gps) {
+      const { latitude: lat, longitude: lng } = gps;
+      currentCoords = { lat, lng };
+    
+    // Reverse Geocoding}
+    const res = await fetch(
+      `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`
+    );
+    const data = await res.json();
+    const rua = data.address.road || '';
+    const bairro = data.address.suburb || '';
+    const cidade = data.address.city || data.address.town || data.address.village || '';
+    const pais = data.address.country || '';
+    const label = [rua, bairro, cidade, pais].filter(Boolean).join(', ');
+
+    document.getElementById('locationInput').value = label || `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+    showMap(label || `${lat},${lng}`);
+    showToast('📸 Localização da foto capturada!');
+    } else {
+      showToast('⚠️ Sem dados de localização na foto. Preencha manualmente.');
+    }
+  } catch (e) {
+    showToast('⚠️ Erro ao ler localização da foto.');
+  }
+}
+
+// ===== MAP =====
+function updateMap() {
+  clearTimeout(mapDebounce);
+  const loc = document.getElementById('locationInput').value.trim();
+  if (!loc) return;
+  mapDebounce = setTimeout(() => showMap(loc), 800);
+}
+
+function showMap(query) {
+  const encoded = encodeURIComponent(query);
+  document.getElementById('mapContainer').outerHTML =
+    `<div id="mapContainer" class="map-preview" style="margin-top:10px">
+      <iframe
+        src="https://www.google.com/maps?q=${encoded}&output=embed&z=13"
+        allowfullscreen loading="lazy">
+      </iframe>
+    </div>`;
+}
+
+function getCurrentLocation() {
+  if (!navigator.geolocation) { showToast('Geolocalização não suportada.'); return; }
+  showToast('📡 Obtendo localização...');
+  navigator.geolocation.getCurrentPosition(
+    pos => {
+      const { latitude: lat, longitude: lng } = pos.coords;
+      currentCoords = { lat, lng };
+      const query = `${lat},${lng}`;
+      document.getElementById('locationInput').value = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+      showMap(query);
+
+      // Reverse geocode via nominatim
+      fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`)
+        .then(r => r.json())
+        .then(d => {
+          const city = d.address?.city || d.address?.town || d.address?.village || '';
+          const country = d.address?.country || '';
+          const label = [city, country].filter(Boolean).join(', ');
+          if (label) {
+            document.getElementById('locationInput').value = label;
+            showMap(label);
+          }
+        }).catch(() => {});
+      showToast('✅ Localização capturada!');
+    },
+    () => showToast('Não foi possível obter a localização.')
+  );
+}
+
+// ===== SAVE =====
+function saveMemory() {
+  const comment = document.getElementById('commentInput').value.trim();
+  const location = document.getElementById('locationInput').value.trim();
+
+  if (!currentImageData) { showToast('⚠️ Adicione uma foto!'); return; }
+  if (!comment) { showToast('⚠️ Escreva um comentário!'); return; }
+  if (!location) { showToast('⚠️ Informe o local!'); return; }
+
+  const memory = {
+    id: Date.now(),
+    image: currentImageData,
+    comment,
+    location,
+    coords: currentCoords,
+    date: new Date().toLocaleDateString('pt-BR', { day:'2-digit', month:'long', year:'numeric' })
+  };
+
+  memories.unshift(memory);
+  localStorage.setItem('travel_memories', JSON.stringify(memories));
+  showToast('✅ Memória salva!');
+  setTimeout(() => goTo('screen-home'), 1000);
+}
+
+// ===== RENDER LIST =====
+function renderList() {
+  const list = document.getElementById('memories-list');
+  document.getElementById('count').textContent = memories.length;
+
+  if (!memories.length) {
+    list.innerHTML = `<div class="empty-state"><span class="emoji">📷</span><p>Nenhuma memória ainda.<br>Toque no <strong>+</strong> para adicionar!</p></div>`;
+    return;
+  }
+
+  list.innerHTML = memories.map(m => `
+    <div class="memory-card" onclick="viewMemory(${m.id})">
+      <img class="memory-card-img" src="${m.image}" alt="foto">
+      <div class="memory-card-body">
+        <div class="memory-card-location">📍 ${m.location}</div>
+        <div class="memory-card-comment">${m.comment.length > 80 ? m.comment.slice(0,80)+'…' : m.comment}</div>
+        <div class="memory-card-date">${m.date}</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+// ===== VIEW MEMORY =====
+function viewMemory(id) {
+  viewingId = id;
+  const m = memories.find(x => x.id === id);
+  if (!m) return;
+
+  const mapQuery = m.coords
+    ? `${m.coords.lat},${m.coords.lng}`
+    : encodeURIComponent(m.location);
+
+  document.getElementById('view-content').innerHTML = `
+    <img class="view-img" src="${m.image}" alt="foto">
+    <div class="view-content">
+      <div class="view-location">📍 ${m.location}</div>
+      <div class="view-comment">"${m.comment}"</div>
+      <div class="view-date">📅 ${m.date}</div>
+      <div class="view-map">
+        <iframe
+          src="https://www.google.com/maps?q=${mapQuery}&output=embed&z=14"
+          allowfullscreen loading="lazy">
+        </iframe>
+      </div>
+    </div>
+    <button class="delete-btn" onclick="deleteMemory(${id})">🗑️ Excluir esta memória</button>
+  `;
+
+  goTo('screen-view');
+}
+
+// ===== DELETE =====
+function deleteMemory(id) {
+  if (!confirm('Excluir esta memória?')) return;
+  memories = memories.filter(m => m.id !== id);
+  localStorage.setItem('travel_memories', JSON.stringify(memories));
+  showToast('🗑️ Memória excluída.');
+  goTo('screen-home');
+}
+
+// ===== RESET FORM =====
+function resetForm() {
+  currentImageData = null;
+  currentCoords = null;
+  document.getElementById('commentInput').value = '';
+  document.getElementById('locationInput').value = '';
+  document.getElementById('imageInput').value = '';
+  document.getElementById('imagePicker').innerHTML = `
+    <div class="image-picker-icon">📸</div>
+    <div class="image-picker-text">Toque para anexar uma foto</div>`;
+  // Reset map container
+  const mc = document.getElementById('mapContainer');
+  if (mc) mc.outerHTML = `<div id="mapContainer" class="map-preview-placeholder" style="margin-top:10px"><span>🗺️</span><p>O mapa aparecerá aqui</p></div>`;
+}
+
+// ===== INIT =====
+renderList();
+</script>
+</body>
+</html>
